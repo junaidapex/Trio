@@ -7,6 +7,13 @@ on:
         description: "Skip the certificate re-check (certificates were verified 12/17). Only the Build job then needs a macOS runner."
         type: boolean
         default: false
+      build_runner:
+        description: "macOS runner for the Build job. macos-26-intel has the identical Xcode 26.5 (17F42) and avoids the arm64 capacity queue."
+        type: choice
+        options:
+          - macos-26
+          - macos-26-intel
+        default: macos-26
   schedule:
     # Check for updates every Sunday
     #   Later logic builds if there are updates or if it is the 2nd Sunday of the month
@@ -194,7 +201,7 @@ jobs:
   build:
     name: Build
     needs: [check_certs, check_status]
-    runs-on: macos-26
+    runs-on: ${{ inputs.build_runner || 'macos-26' }}
     permissions:
       contents: write
     if:
