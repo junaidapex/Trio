@@ -2,18 +2,6 @@ name: 4. Build Trio
 run-name: Build Trio (${{ github.ref_name }})
 on:
   workflow_dispatch:
-    inputs:
-      skip_cert_check:
-        description: "Skip the certificate re-check (certificates were verified 12/17). Only the Build job then needs a macOS runner."
-        type: boolean
-        default: false
-      build_runner:
-        description: "macOS runner for the Build job. macos-26-intel has the identical Xcode 26.5 (17F42) and avoids the arm64 capacity queue."
-        type: choice
-        options:
-          - macos-26
-          - macos-26-intel
-        default: macos-26
   schedule:
     # Check for updates every Sunday
     #   Later logic builds if there are updates or if it is the 2nd Sunday of the month
@@ -193,7 +181,7 @@ jobs:
       uses: ./.github/workflows/create_certs.yml
       secrets: inherit
       if: |
-        (github.event_name == 'workflow_dispatch' && !inputs.skip_cert_check) ||
+        github.event_name == 'workflow_dispatch' ||
           (vars.SCHEDULED_BUILD != 'false' && needs.check_status.outputs.IS_SECOND_IN_MONTH == 'true') ||
           (vars.SCHEDULED_SYNC != 'false' && needs.check_status.outputs.NEW_COMMITS == 'true' )
 
@@ -201,16 +189,14 @@ jobs:
   build:
     name: Build
     needs: [check_certs, check_status]
-    runs-on: ${{ inputs.build_runner || 'macos-26' }}
+    runs-on: macos-26
     permissions:
       contents: write
     if:
       | # builds with manual start; if scheduled: once a month or when new commits are found
-      !cancelled() && needs.check_status.result == 'success' &&
-      (needs.check_certs.result == 'success' || needs.check_certs.result == 'skipped') &&
-      (github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'workflow_dispatch' ||
         (vars.SCHEDULED_BUILD != 'false' && needs.check_status.outputs.IS_SECOND_IN_MONTH == 'true') ||
-        (vars.SCHEDULED_SYNC != 'false' && needs.check_status.outputs.NEW_COMMITS == 'true' ))
+        (vars.SCHEDULED_SYNC != 'false' && needs.check_status.outputs.NEW_COMMITS == 'true' )
     steps:
       - name: Select Xcode version
         run: "sudo xcode-select --switch /Applications/Xcode_26.5.app/Contents/Developer"
